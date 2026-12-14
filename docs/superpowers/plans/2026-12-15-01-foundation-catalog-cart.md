@@ -4,17 +4,18 @@
 
 **Goal:** Membangun fondasi Laravel production-ready dengan katalog publik, product detail, autentikasi customer, profil/alamat, dan cart berbasis session yang tervalidasi server-side.
 
-**Architecture:** Laravel 13 monolith berjalan di Docker Compose (Sail) dengan PHP 8.4, PostgreSQL, dan Redis. UI server-rendered Blade + Tailwind, controller tipis, logika katalog/cart di service (`ProductCatalog`, `CartService`), uang sebagai integer rupiah. Auth memakai Laravel Fortify dengan view Blade kustom.
+**Architecture:** Laravel 13 monolith berjalan native di PHP 8.4 dengan MariaDB lokal (CI memakai PostgreSQL). UI server-rendered Blade + Tailwind, controller tipis, logika katalog/cart di service (`ProductCatalog`, `CartService`), uang sebagai integer rupiah. Auth memakai Laravel Fortify dengan view Blade kustom.
 
-**Tech Stack:** Laravel 13, PHP 8.4 (Sail), PostgreSQL, Redis, Blade, Tailwind CSS (Vite), Alpine.js (bila perlu), Laravel Fortify, PHPUnit, Pint, Larastan.
+**Tech Stack:** Laravel 13, PHP 8.4, MariaDB 10.4 lokal / PostgreSQL 17 di CI, Blade, Tailwind CSS (Vite), Alpine.js (bila perlu), Laravel Fortify, PHPUnit, Pint, Larastan.
 
 **Spec:** `SPEC.md` (bagian 5, 6, 7, 11, 13, 14, 15, 17 Epic A/B/C, 18), `architecture.md`, `AGENTS.md`
 
 ## Global Constraints
 
-- Runtime dan seluruh test dijalankan lewat Sail: `.\vendor\bin\sail.bat ...` (Windows PowerShell). Jangan menjalankan PHP host (8.2, tanpa `pdo_pgsql`).
-- PHP 8.4 di container; production floor PHP 8.3+.
-- Database test: PostgreSQL `thrifting_test` (bukan SQLite).
+- Runtime lokal: PHP 8.4.28 di `C:\php84` dan MariaDB 10.4 (XAMPP) di `127.0.0.1:3306`, user `root`, password kosong. Docker/Sail tidak dipakai (terlalu berat saat live streaming).
+- Setiap perintah PHP/composer/npm dijalankan dengan `$env:PATH = "C:\php84;" + $env:PATH` lebih dulu. PHP XAMPP 8.2 tidak boleh dipakai.
+- Database test lokal: MariaDB `thrifting_test`. CI: PostgreSQL 17 `thrifting_test`. SQLite tidak dipakai. Kode harus kompatibel dengan keduanya: jangan pakai SQL khusus PostgreSQL (mis. `ilike`); gunakan `whereLike`/query builder.
+- PHP 8.4 lokal dan CI; production floor PHP 8.3+.
 - Money disimpan sebagai integer rupiah. Format tampilan: `Rp 469.000`. Tidak ada float untuk uang.
 - Test runner: PHPUnit. Semua test feature memakai `RefreshDatabase`.
 - Checkout wajib login; guest hanya browse + cart. Route `/checkout` baru dibuat di Plan 02.
@@ -35,55 +36,55 @@
 
 ---
 
-### Task 1: Scaffold Laravel 13 + Sail (PHP 8.4, PostgreSQL, Redis)
+### Task 1: Scaffold Laravel 13 + environment native (PHP 8.4, MariaDB, CI PostgreSQL)
 
 **Files:**
 - Create: seluruh skeleton Laravel 13 di root repo (hasil `create-project`)
-- Create: `compose.yaml`, `.env.example` (diedit oleh `sail:install`)
+- Create: `.env.example` (DB mysql)
 - Modify: `phpunit.xml`, `tests/TestCase.php`, `app/Http/Controllers/Controller.php`, `routes/web.php`
 - Test: `tests/Feature/ExampleTest.php` (bawaan)
 
 **Interfaces:**
 - Consumes: tidak ada
-- Produces: aplikasi Laravel berjalan via Sail; base `Controller` memakai `AuthorizesRequests` dan `ValidatesRequests`; `TestCase::setUp()` memanggil `$this->withoutVite()`; PHPUnit terhubung ke PostgreSQL `thrifting_test`.
+- Produces: aplikasi Laravel berjalan di PHP 8.4 native dengan MariaDB lokal; base `Controller` memakai `AuthorizesRequests` dan `ValidatesRequests`; `TestCase::setUp()` memanggil `$this->withoutVite()`; PHPUnit terhubung ke MariaDB `thrifting_test`.
 
-- [ ] **Step 1: Scaffold Laravel di container, pindahkan ke root repo, inisialisasi git**
+- [ ] **Step 1: Scaffold Laravel (sudah dijalankan sebelum restart, commit `4595eb4`)**
 
-```powershell
-docker run --rm -v "${PWD}:/opt" -w /opt laravelsail/php84-composer:latest composer create-project laravel/laravel:^13.0 app-tmp --no-interaction --prefer-dist
-Get-ChildItem -Force app-tmp | Move-Item -Destination . -Force
-Remove-Item -Recurse -Force app-tmp
-git init
-git add -A
-git commit -m "chore: scaffold Laravel 13"
-```
-
-- [ ] **Step 2: Install Sail, pilih pgsql + redis, jalankan container**
+Repo sudah berisi skeleton Laravel 13 dan `vendor/`. Jangan scaffold ulang dan jangan `git init`. Jika perlu verifikasi:
 
 ```powershell
-docker run --rm -v "${PWD}:/opt" -w /opt laravelsail/php84-composer:latest composer require laravel/sail --dev --no-interaction
-docker run --rm -v "${PWD}:/opt" -w /opt laravelsail/php84-composer:latest php artisan sail:install --with=pgsql,redis --no-interaction
-.\vendor\bin\sail.bat up -d
-.\vendor\bin\sail.bat artisan migrate
-.\vendor\bin\sail.bat exec -T pgsql psql -U sail -d postgres -c "CREATE DATABASE thrifting_test"
-.\vendor\bin\sail.bat npm install
-.\vendor\bin\sail.bat npm run build
+$env:PATH = "C:\php84;" + $env:PATH
+php artisan --version
 ```
 
-Expected: container `laravel.test`, `pgsql`, `redis` jalan; migrasi sukses; database `thrifting_test` dibuat; build Vite sukses.
+Expected: `Laravel Framework 13.x`.
 
-- [ ] **Step 3: Konfigurasi PHPUnit untuk PostgreSQL dan service test**
+- [ ] **Step 2: Siapkan database lokal dan hapus Sail**
+
+```powershell
+& "C:\xampp\mysql\bin\mysql.exe" -u root -e "CREATE DATABASE IF NOT EXISTS thrifting CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE DATABASE IF NOT EXISTS thrifting_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+$env:PATH = "C:\php84;" + $env:PATH
+composer remove laravel/sail --dev --no-interaction
+Remove-Item compose.yaml -ErrorAction SilentlyContinue
+php artisan migrate:fresh
+```
+
+Expected: MariaDB merespons, Sail dihapus dari `composer.json`, `compose.yaml` hilang, migrasi sukses.
+
+- [ ] **Step 3: Konfigurasi `.env`, PHPUnit, dan base controller**
+
+`.env` (jangan di-commit): `APP_NAME="Thrift"`, `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=thrifting`, `DB_USERNAME=root`, `DB_PASSWORD=` (kosong), `CACHE_STORE=file`, `SESSION_DRIVER=file`, `QUEUE_CONNECTION=sync`, `REDIS_HOST=127.0.0.1`.
 
 Di `phpunit.xml` (dalam `<php>`), tambahkan:
 
 ```xml
 <env name="APP_ENV" value="testing" force="true"/>
-<env name="DB_CONNECTION" value="pgsql" force="true"/>
-<env name="DB_HOST" value="pgsql" force="true"/>
-<env name="DB_PORT" value="5432" force="true"/>
+<env name="DB_CONNECTION" value="mysql" force="true"/>
+<env name="DB_HOST" value="127.0.0.1" force="true"/>
+<env name="DB_PORT" value="3306" force="true"/>
 <env name="DB_DATABASE" value="thrifting_test" force="true"/>
-<env name="DB_USERNAME" value="sail" force="true"/>
-<env name="DB_PASSWORD" value="password" force="true"/>
+<env name="DB_USERNAME" value="root" force="true"/>
+<env name="DB_PASSWORD" value="" force="true"/>
 <env name="CACHE_STORE" value="array" force="true"/>
 <env name="SESSION_DRIVER" value="array" force="true"/>
 <env name="QUEUE_CONNECTION" value="sync" force="true"/>
@@ -112,16 +113,16 @@ abstract class Controller
 }
 ```
 
-- [ ] **Step 4: Verifikasi test bawaan lulus di PostgreSQL**
+- [ ] **Step 4: Verifikasi test bawaan lulus di MariaDB**
 
-Run: `.\vendor\bin\sail.bat artisan test`
-Expected: PASS (2 test bawaan).
+Run: `$env:PATH = "C:\php84;" + $env:PATH; php artisan test`
+Expected: PASS (2 test bawaan), output bersih.
 
 - [ ] **Step 5: Commit**
 
 ```powershell
 git add -A
-git commit -m "chore: configure Sail test environment for PostgreSQL"
+git commit -m "chore: configure native PHP and MariaDB environment"
 ```
 
 ---
@@ -180,7 +181,7 @@ class MoneyTest extends TestCase
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Unit/MoneyTest.php`
+Run: `php artisan test tests/Unit/MoneyTest.php`
 Expected: FAIL — class `App\Support\Money` not found.
 
 - [ ] **Step 3: Implement `Money` dan komponen `price`**
@@ -196,7 +197,7 @@ Expected: FAIL — class `App\Support\Money` not found.
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Unit/MoneyTest.php`
+Run: `php artisan test tests/Unit/MoneyTest.php`
 Expected: PASS (3 tests).
 
 - [ ] **Step 5: Commit**
@@ -292,7 +293,7 @@ class ProductModelTest extends TestCase
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Catalog/ProductModelTest.php`
+Run: `php artisan test tests/Feature/Catalog/ProductModelTest.php`
 Expected: FAIL — tabel/model belum ada.
 
 - [ ] **Step 3: Implementasi skema, enum, model, factory**
@@ -311,7 +312,7 @@ Di `config/filesystems.php` tambahkan key disk: `'product_media_disk' => env('PR
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Catalog/ProductModelTest.php`
+Run: `php artisan test tests/Feature/Catalog/ProductModelTest.php`
 Expected: PASS (4 tests).
 
 - [ ] **Step 5: Commit**
@@ -444,7 +445,7 @@ Tambahkan `CollectionFactory` di Task 3 (default `is_published = true`, `is_feat
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Storefront/CatalogPagesTest.php`
+Run: `php artisan test tests/Feature/Storefront/CatalogPagesTest.php`
 Expected: FAIL — route `/` masih mengembalikan view welcome / route belum ada.
 
 - [ ] **Step 3: Implementasi service, controller, route, view**
@@ -465,7 +466,7 @@ Controllers mengembalikan view dengan data yang dibutuhkan; `HomeController` men
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Storefront/CatalogPagesTest.php`
+Run: `php artisan test tests/Feature/Storefront/CatalogPagesTest.php`
 Expected: PASS (6 tests).
 
 - [ ] **Step 5: Commit**
@@ -593,7 +594,7 @@ class ProductPageTest extends TestCase
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Storefront/ProductPageTest.php`
+Run: `php artisan test tests/Feature/Storefront/ProductPageTest.php`
 Expected: FAIL — route `/products/...` 404.
 
 - [ ] **Step 3: Implementasi PDP**
@@ -606,7 +607,7 @@ JSON-LD dirender di view memakai `json_encode($schema, JSON_UNESCAPED_SLASHES | 
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Storefront/ProductPageTest.php`
+Run: `php artisan test tests/Feature/Storefront/ProductPageTest.php`
 Expected: PASS (4 tests).
 
 - [ ] **Step 5: Commit**
@@ -813,14 +814,14 @@ class AccountAccessTest extends TestCase
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Auth tests/Feature/Account/AccountAccessTest.php`
+Run: `php artisan test tests/Feature/Auth tests/Feature/Account/AccountAccessTest.php`
 Expected: FAIL — route `/register`, `/login`, `/account` belum ada.
 
 - [ ] **Step 3: Implementasi Fortify dan view auth**
 
 ```powershell
-.\vendor\bin\sail.bat composer require laravel/fortify
-.\vendor\bin\sail.bat artisan vendor:publish --provider="Laravel\Fortify\FortifyServiceProvider"
+composer require laravel/fortify
+php artisan vendor:publish --provider="Laravel\Fortify\FortifyServiceProvider"
 ```
 
 `config/fortify.php`: `'home' => '/account'`; `'features' => [Features::registration(), Features::resetPasswords()]`; biarkan view default (controller Fortify akan memakai `Fortify::loginView` dsb).
@@ -848,7 +849,7 @@ Route::middleware('auth')->prefix('account')->name('account.')->group(function (
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Auth tests/Feature/Account/AccountAccessTest.php`
+Run: `php artisan test tests/Feature/Auth tests/Feature/Account/AccountAccessTest.php`
 Expected: PASS (7 tests).
 
 - [ ] **Step 5: Commit**
@@ -1002,7 +1003,7 @@ class AddressTest extends TestCase
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Account/ProfileTest.php tests/Feature/Account/AddressTest.php`
+Run: `php artisan test tests/Feature/Account/ProfileTest.php tests/Feature/Account/AddressTest.php`
 Expected: FAIL — route dan tabel belum ada.
 
 - [ ] **Step 3: Implementasi model, policy, request, controller, view**
@@ -1017,7 +1018,7 @@ Layout `components/layouts/account.blade.php`: navigasi ke Profil, Alamat, Kemba
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Account`
+Run: `php artisan test tests/Feature/Account`
 Expected: PASS (semua test account: access, profile, address).
 
 - [ ] **Step 5: Commit**
@@ -1147,7 +1148,7 @@ class CartServiceTest extends TestCase
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Cart/CartServiceTest.php`
+Run: `php artisan test tests/Feature/Cart/CartServiceTest.php`
 Expected: FAIL — class `CartService` tidak ada.
 
 - [ ] **Step 3: Implementasi `CartService`, `CartLine`, exception**
@@ -1156,7 +1157,7 @@ Session disimpan sebagai `array<int,int>` di key `cart` (`$this->session->get('c
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Cart/CartServiceTest.php`
+Run: `php artisan test tests/Feature/Cart/CartServiceTest.php`
 Expected: PASS (4 tests).
 
 - [ ] **Step 5: Commit**
@@ -1271,7 +1272,7 @@ Catatan: `UserFactory` default password harus `'password'` (sudah default Larave
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Cart/CartHttpTest.php`
+Run: `php artisan test tests/Feature/Cart/CartHttpTest.php`
 Expected: FAIL — route `/cart` belum ada.
 
 - [ ] **Step 3: Implementasi controller, request, view, route**
@@ -1282,7 +1283,7 @@ View cart: judul `Keranjang`, daftar line (nama, gambar utama dengan alt, `<x-pr
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Cart`
+Run: `php artisan test tests/Feature/Cart`
 Expected: PASS (semua test cart: service + http).
 
 - [ ] **Step 5: Commit**
@@ -1436,7 +1437,7 @@ class SeoTest extends TestCase
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Storefront/ContactTest.php tests/Feature/Storefront/StaticPagesTest.php tests/Feature/Storefront/SeoTest.php`
+Run: `php artisan test tests/Feature/Storefront/ContactTest.php tests/Feature/Storefront/StaticPagesTest.php tests/Feature/Storefront/SeoTest.php`
 Expected: FAIL — route `/contact` dan `/policies/...` belum ada; layout belum punya meta.
 
 - [ ] **Step 3: Implementasi contact, policy pages, rate limiter, layout SEO**
@@ -1449,7 +1450,7 @@ Layout storefront final: header dengan link Home, Collections, Search, Contact, 
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `.\vendor\bin\sail.bat artisan test tests/Feature/Storefront`
+Run: `php artisan test tests/Feature/Storefront`
 Expected: PASS (semua test storefront).
 
 - [ ] **Step 5: Commit**
@@ -1470,12 +1471,12 @@ git commit -m "feat: add contact, policy pages and SEO meta"
 
 **Interfaces:**
 - Consumes: seluruh kode Task 1–10
-- Produces: perintah verifikasi `sail bin pint --test`, `sail bin phpstan analyse`, `sail artisan test`; CI GitHub Actions dengan PostgreSQL + Redis service.
+- Produces: perintah verifikasi `php vendor/bin/pint --test`, `php vendor/bin/phpstan analyse`, `php artisan test`; CI GitHub Actions dengan PostgreSQL + Redis service.
 
 - [ ] **Step 1: Install tool kualitas**
 
 ```powershell
-.\vendor\bin\sail.bat composer require --dev laravel/pint larastan/larastan --with-all-dependencies
+composer require --dev laravel/pint larastan/larastan --with-all-dependencies
 ```
 
 `phpstan.neon`:
@@ -1492,12 +1493,12 @@ parameters:
 
 - [ ] **Step 2: Jalankan Pint untuk merapikan format**
 
-Run: `.\vendor\bin\sail.bat bin pint`
-Expected: file PHP diformat; lalu `.\vendor\bin\sail.bat bin pint --test` → PASS.
+Run: `php vendor/bin/pint`
+Expected: file PHP diformat; lalu `php vendor/bin/pint --test` → PASS.
 
 - [ ] **Step 3: Jalankan Larastan dan perbaiki temuan**
 
-Run: `.\vendor\bin\sail.bat bin phpstan analyse --memory-limit=1G`
+Run: `php vendor/bin/phpstan analyse --memory-limit=1G`
 Expected: `No errors`. Perbaiki tipe/relasi yang dilaporkan (mis. tambahkan PHPDoc relasi di model) tanpa menurunkan level.
 
 - [ ] **Step 4: Tambah CI**
@@ -1555,7 +1556,7 @@ jobs:
 
 - [ ] **Step 5: Verifikasi penuh dan commit**
 
-Run: `.\vendor\bin\sail.bat artisan test`
+Run: `php artisan test`
 Expected: seluruh test PASS, 0 failure.
 
 ```powershell
@@ -1567,7 +1568,7 @@ git commit -m "chore: add quality gate and CI workflow"
 
 ## Self-Review Plan 01
 
-- **Spec coverage:** Storefront home/collections/category/search/PDP (Task 4–5), disclosure kondisi/ukuran/defect/shipping/return (Task 5, 10), cart + empty/unavailable state (Task 8–9), auth register/login/logout/reset/throttle (Task 6), profil & alamat + policy (Task 7), SEO/canonical/noindex/JSON-LD/dead link (Task 5, 10), security escaping + upload belum relevan (Task 5, 10), test PostgreSQL (Task 1). Wishlist/newsletter tetap opsional (open decision). Checkout/order/Midtrans/admin sengaja di Plan 02–03.
+- **Spec coverage:** Storefront home/collections/category/search/PDP (Task 4–5), disclosure kondisi/ukuran/defect/shipping/return (Task 5, 10), cart + empty/unavailable state (Task 8–9), auth register/login/logout/reset/throttle (Task 6), profil & alamat + policy (Task 7), SEO/canonical/noindex/JSON-LD/dead link (Task 5, 10), security escaping + upload belum relevan (Task 5, 10), test MariaDB lokal + CI PostgreSQL (Task 1). Wishlist/newsletter tetap opsional (open decision). Checkout/order/Midtrans/admin sengaja di Plan 02–03.
 - **Type consistency:** `Money::fromRupiah`, `Product::availableQuantity/isPurchasable/isSoldOut/published/available`, `ProductCatalog::paginate/related`, `ProductSchema::product/breadcrumbs`, `CartService::add/update/remove/lines/subtotal/count/hasIssues`, `CartLine::issue/isAvailable/productName/unitPrice/lineTotal`, `ProductUnavailableException` dipakai konsisten di Task 2–11.
 - **Review Focus:** tiap butir dipetakan ke test: (1) Task 4, 5, 8, 9; (2) Task 4, 9; (3) Task 8, 9; (4) Task 7; (5) Task 5, 10.
 - **Keterbatasan yang diketahui:** `Route::has('checkout.index')` belum ada; tombol checkout di cart mengarah ke `/checkout` dan baru berfungsi di Plan 02. Pemeriksaan visual 360/390/414/768px dan keyboard dilakukan manual setelah Task 10 (tidak ada browser test otomatis di plan ini; ditambahkan di Plan 03).

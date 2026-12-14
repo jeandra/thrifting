@@ -2,8 +2,9 @@
 
 **Spec:** `SPEC.md` · **Arsitektur:** `architecture.md` · **Aturan proyek:** `AGENTS.md`
 
-**Keputusan lingkungan (2026-12-15):**
-- Runtime lokal dan test memakai Docker Compose (Laravel Sail): PHP 8.4, PostgreSQL, Redis.
+**Keputusan lingkungan (2026-12-15, direvisi):**
+- Runtime lokal: PHP 8.4 native (`C:\php84`) + MariaDB 10.4 XAMPP. Docker/Sail tidak dipakai karena terlalu berat saat live streaming.
+- CI memakai PHP 8.4 + PostgreSQL 17 + Redis. Kode harus kompatibel dengan MariaDB lokal dan PostgreSQL CI.
 - Checkout wajib login. Guest tetap boleh browse dan mengisi cart; cart bertahan setelah login.
 - Implementasi dipecah menjadi tiga plan yang masing-masing menghasilkan software yang bisa diuji sendiri.
 
@@ -79,7 +80,7 @@ Rencana isi (detail ditulis di plan terpisah):
 
 - Money integer rupiah; tidak ada float untuk uang.
 - Semua mutasi divalidasi di server dan diotorisasi policy.
-- Test inventory dan Midtrans berjalan di PostgreSQL (bukan SQLite).
+- Test inventory dan Midtrans berjalan di MariaDB lokal (InnoDB `SELECT ... FOR UPDATE`) dan PostgreSQL di CI; SQLite tidak dipakai.
 - Tidak ada secret di repo, log, Blade, atau payload Livewire.
 - Copy, aset, dan brand orisinal; MTJ hanya referensi alur.
 - Setiap task berakhir dengan commit kecil dan test lulus.
