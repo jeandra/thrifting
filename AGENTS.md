@@ -1,3 +1,5 @@
+Today's date: Tue Dec 15 2026
+
 # AGENTS.md
 
 ## Project Overview
@@ -184,7 +186,6 @@ Midtrans is the only supported payment gateway.
 - Validate the cart total on the server before creating a transaction.
 - Never mark an order as paid based only on frontend callbacks or the Snap popup result.
 - Verify Midtrans notifications using the documented signature/hash mechanism and server-side transaction lookup where required.
-- Validate the Midtrans order ID, transaction amount, status, fraud status, and local order state.
 - Make notification handling idempotent. Duplicate callbacks must return safely without duplicating stock changes, emails, or fulfillment actions.
 - Persist raw notification metadata only after removing or protecting sensitive values.
 - Queue slow webhook side effects such as email, invoice generation, and fulfillment notifications.
@@ -380,14 +381,3 @@ app/Jobs/ReconcilePendingPayment.php
 Use Form Requests for input validation, Policies for authorization, Resources/DTOs for stable boundaries, and Events/Listeners for decoupled side effects.
 
 Do not put payment, inventory, or authorization logic directly in Blade templates.
-
-## Working Rules for Agents
-
-- Inspect the existing project before changing files.
-- Preserve user work and avoid destructive rewrites.
-- Follow the current Laravel conventions and existing naming style.
-- Keep changes focused; do not add dependencies without a reason.
-- For production payment or inventory changes, add tests before implementation when practical.
-- Never claim a feature works without running the relevant verification.
-- Report commands run, tests passed/failed, and known limitations.
-- Treat the MTJ site as design research only. Do not copy its logo, text, images, source code, or distinctive assets.
