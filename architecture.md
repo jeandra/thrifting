@@ -717,7 +717,7 @@ Git repository
 
 - Nginx
 - PHP-FPM
-- PHP 8.3+
+- PHP 8.4+
 - PostgreSQL
 - Redis
 - Supervisor

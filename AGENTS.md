@@ -9,7 +9,7 @@ The store focuses on unique thrift, reworked, limited-drop, and one-of-one produ
 ## Product Decisions
 
 - Framework: Laravel monolith.
-- Language: PHP 8.3+ and TypeScript only when JavaScript behavior requires it.
+- Language: PHP 8.4+ and TypeScript only when JavaScript behavior requires it.
 - Rendering: Blade + Livewire for interactive server-rendered UI.
 - Styling: Tailwind CSS with Alpine.js for small client-side interactions.
 - Database: PostgreSQL in production.

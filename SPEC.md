@@ -92,7 +92,7 @@ Aplikasi memiliki tiga area:
 
 | Area | Pilihan |
 |---|---|
-| Backend | Laravel, PHP 8.3+ |
+| Backend | Laravel, PHP 8.4+ |
 | UI | Blade + Livewire |
 | Browser interaction | Alpine.js |
 | CSS | Tailwind CSS |

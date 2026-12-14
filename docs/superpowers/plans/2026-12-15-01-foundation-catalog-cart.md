@@ -15,7 +15,7 @@
 - Runtime lokal: PHP 8.4.28 di `C:\php84` dan MariaDB 10.4 (XAMPP) di `127.0.0.1:3306`, user `root`, password kosong. Docker/Sail tidak dipakai (terlalu berat saat live streaming).
 - Setiap perintah PHP/composer/npm dijalankan dengan `$env:PATH = "C:\php84;" + $env:PATH` lebih dulu. PHP XAMPP 8.2 tidak boleh dipakai.
 - Database test lokal: MariaDB `thrifting_test`. CI: PostgreSQL 17 `thrifting_test`. SQLite tidak dipakai. Kode harus kompatibel dengan keduanya: jangan pakai SQL khusus PostgreSQL (mis. `ilike`); gunakan `whereLike`/query builder.
-- PHP 8.4 lokal dan CI; production floor PHP 8.3+.
+- PHP 8.4 lokal dan CI; production floor PHP 8.4+.
 - Money disimpan sebagai integer rupiah. Format tampilan: `Rp 469.000`. Tidak ada float untuk uang.
 - Test runner: PHPUnit. Semua test feature memakai `RefreshDatabase`.
 - Checkout wajib login; guest hanya browse + cart. Route `/checkout` baru dibuat di Plan 02.
