@@ -45,6 +45,7 @@ abstract class ProductRequest extends FormRequest
             'seo_title' => ['nullable', 'string', 'max:255'],
             'seo_description' => ['nullable', 'string', 'max:500'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'image_url' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

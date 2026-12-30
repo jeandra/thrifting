@@ -65,7 +65,7 @@ class ProductController extends Controller
         $this->authorize('create', Product::class);
 
         $data = $request->validated();
-        unset($data['image']);
+        unset($data['image'], $data['image_url']);
 
         $product = DB::transaction(function () use ($data, $request, $audit): Product {
             $product = new Product;
@@ -86,6 +86,13 @@ class ProductController extends Controller
                         'sort_order' => 1,
                     ]);
                 }
+            } elseif ($request->input('image_url')) {
+                $product->images()->create([
+                    'path' => $request->input('image_url'),
+                    'alt_text' => $product->name,
+                    'is_primary' => true,
+                    'sort_order' => 1,
+                ]);
             }
 
             $audit->record($request->user(), 'product.created', $product, [

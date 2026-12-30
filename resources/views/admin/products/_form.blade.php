@@ -228,11 +228,19 @@
         </div>
 
         <!-- Image Upload -->
-        <div class="border-t border-neutral-200 pt-6">
-            <label class="text-sm block font-medium text-neutral-800 mb-1">Foto Produk</label>
-            <input type="file" name="image" accept="image/png,image/jpeg,image/webp"
-                   class="mt-1 w-full text-sm text-neutral-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-neutral-900 file:text-white hover:file:bg-neutral-800">
-            <p class="mt-1 text-xs text-neutral-500">Format: JPG, PNG, WebP (Maks. 4MB).</p>
+        <div class="border-t border-neutral-200 pt-6 space-y-4">
+            <div>
+                <label class="text-sm block font-medium text-neutral-800 mb-1">Foto Produk (Upload File)</label>
+                <input type="file" name="image" accept="image/png,image/jpeg,image/webp"
+                       class="mt-1 w-full text-sm text-neutral-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-neutral-900 file:text-white hover:file:bg-neutral-800">
+                <p class="mt-1 text-xs text-neutral-500">Format: JPG, PNG, WebP (Maks. 4MB).</p>
+            </div>
+            <div>
+                <label class="text-sm block font-medium text-neutral-800 mb-1">Atau Masukkan URL Gambar (Opsional)</label>
+                <input type="url" name="image_url" value="{{ old('image_url') }}" placeholder="https://images.unsplash.com/..."
+                       class="mt-1 w-full rounded-md border border-neutral-300 px-3 py-2 text-sm">
+                <p class="mt-1 text-xs text-neutral-500">Jika upload file di server cloud terkendala, Anda bisa langsung masukkan link gambar langsung di sini (misal dari Unsplash).</p>
+            </div>
         </div>
 
         <div class="flex gap-3">
