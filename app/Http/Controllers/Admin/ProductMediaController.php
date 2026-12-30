@@ -92,6 +92,6 @@ class ProductMediaController extends Controller
 
     private function disk(): string
     {
-        return (string) config('filesystems.product_media_disk');
+        return 'public';
     }
 }
