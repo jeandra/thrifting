@@ -65,6 +65,7 @@ class ProductController extends Controller
         $this->authorize('create', Product::class);
 
         $data = $request->validated();
+        unset($data['image']);
 
         $product = DB::transaction(function () use ($data, $request, $audit): Product {
             $product = new Product;
