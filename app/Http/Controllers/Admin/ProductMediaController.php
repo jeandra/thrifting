@@ -20,11 +20,14 @@ class ProductMediaController extends Controller
         $this->authorize('update', $product);
 
         $file = $request->file('image');
-        abort_unless($file instanceof UploadedFile, 422);
+        if (!$file instanceof UploadedFile) {
+            return back()->withErrors(['image' => 'File gambar tidak ditemukan atau tidak valid.']);
+        }
 
-        $disk = $this->disk();
-        $path = $file->store('products/'.$product->getKey(), $disk);
-        abort_if($path === false, 500);
+        $path = $file->store('products/'.$product->getKey(), 'public');
+        if ($path === false) {
+            return back()->withErrors(['image' => 'Gagal mengunggah file gambar ke penyimpanan.']);
+        }
 
         $image = DB::transaction(function () use ($product, $path, $request, $audit): ProductImage {
             $hasImages = $product->images()->exists();
