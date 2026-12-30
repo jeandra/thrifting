@@ -74,6 +74,19 @@ class ProductController extends Controller
             $product->categories()->sync($data['category_ids'] ?? []);
             $product->collections()->sync($data['collection_ids'] ?? []);
 
+            if ($request->hasFile('image')) {
+                $file = $request->file('image');
+                $path = $file->store('products/'.$product->getKey(), 'public');
+                if ($path) {
+                    $product->images()->create([
+                        'path' => $path,
+                        'alt_text' => $product->name,
+                        'is_primary' => true,
+                        'sort_order' => 1,
+                    ]);
+                }
+            }
+
             $audit->record($request->user(), 'product.created', $product, [
                 'name' => $product->name,
                 'price' => $product->price,

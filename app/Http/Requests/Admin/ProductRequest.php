@@ -44,6 +44,7 @@ abstract class ProductRequest extends FormRequest
             'collection_ids.*' => ['integer', 'exists:collections,id'],
             'seo_title' => ['nullable', 'string', 'max:255'],
             'seo_description' => ['nullable', 'string', 'max:500'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
         ];
     }
 }
