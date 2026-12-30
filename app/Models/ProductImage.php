@@ -39,6 +39,11 @@ class ProductImage extends Model
         if (str_starts_with($this->path, 'build/assets/')) {
             return '/' . $this->path;
         }
+
+        // Handle Railway storage / local storage
+        if (str_starts_with($this->path, 'products/')) {
+            return asset('storage/' . $this->path);
+        }
         
         return Storage::disk(config('filesystems.product_media_disk'))->url($this->path);
     }
