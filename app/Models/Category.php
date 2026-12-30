@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Category extends Model
 {
@@ -13,36 +14,10 @@ class Category extends Model
         'name',
         'slug',
         'description',
-        'parent_id',
-        'is_published',
     ];
 
-    protected $casts = [
-        'parent_id' => 'integer',
-    ];
-
-    public function is_published_visible(): bool
+    public function products(): BelongsToMany
     {
-        return $this->is_published;
-    }
-
-    public function scopeAvailable($query)
-    {
-        return $query->where('is_published', true);
-    }
-
-    public function parent()
-    {
-        return $this->belongsTo(self::class, 'parent_id');
-    }
-
-    public function children()
-    {
-        return $this->hasMany(self::class, 'parent_id');
-    }
-
-    public function products()
-    {
-        return $this->hasMany(Product::class, 'category_id');
+        return $this->belongsToMany(Product::class);
     }
 }

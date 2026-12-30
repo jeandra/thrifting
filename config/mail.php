@@ -115,4 +115,15 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Contact Address
+    |--------------------------------------------------------------------------
+    |
+    | Tujuan email dari formulir kontak di storefront.
+    |
+    */
+
+    'contact_address' => env('MAIL_CONTACT_ADDRESS', 'hello@example.test'),
+
 ];

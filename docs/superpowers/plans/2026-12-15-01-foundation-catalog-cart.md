@@ -75,20 +75,20 @@ Expected: MariaDB merespons, Sail dihapus dari `composer.json`, `compose.yaml` h
 
 `.env` (jangan di-commit): `APP_NAME="Thrift"`, `DB_CONNECTION=mysql`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_DATABASE=thrifting`, `DB_USERNAME=root`, `DB_PASSWORD=` (kosong), `CACHE_STORE=file`, `SESSION_DRIVER=file`, `QUEUE_CONNECTION=sync`, `REDIS_HOST=127.0.0.1`.
 
-Di `phpunit.xml` (dalam `<php>`), tambahkan:
+Di `phpunit.xml` (dalam `<php>`), tambahkan. Pakai `<server>`, bukan `<env>`: PHPUnit `<env>` hanya menulis `$_ENV`/`putenv`, sedangkan Laravel membaca `$_SERVER` lebih dulu (`ServerConstAdapter`), sehingga `<env>` kalah kalau variabel sudah ada di environment proses — akibatnya test jalan di database dev dan `RefreshDatabase` menghapus isinya.
 
 ```xml
-<env name="APP_ENV" value="testing" force="true"/>
-<env name="DB_CONNECTION" value="mysql" force="true"/>
-<env name="DB_HOST" value="127.0.0.1" force="true"/>
-<env name="DB_PORT" value="3306" force="true"/>
-<env name="DB_DATABASE" value="thrifting_test" force="true"/>
-<env name="DB_USERNAME" value="root" force="true"/>
-<env name="DB_PASSWORD" value="" force="true"/>
-<env name="CACHE_STORE" value="array" force="true"/>
-<env name="SESSION_DRIVER" value="array" force="true"/>
-<env name="QUEUE_CONNECTION" value="sync" force="true"/>
-<env name="MAIL_MAILER" value="array" force="true"/>
+<server name="APP_ENV" value="testing"/>
+<server name="DB_CONNECTION" value="mysql"/>
+<server name="DB_HOST" value="127.0.0.1"/>
+<server name="DB_PORT" value="3306"/>
+<server name="DB_DATABASE" value="thrifting_test"/>
+<server name="DB_USERNAME" value="root"/>
+<server name="DB_PASSWORD" value=""/>
+<server name="CACHE_STORE" value="array"/>
+<server name="SESSION_DRIVER" value="array"/>
+<server name="QUEUE_CONNECTION" value="sync"/>
+<server name="MAIL_MAILER" value="array"/>
 ```
 
 Di `tests/TestCase.php`, tambah:

@@ -2,67 +2,112 @@
 
 namespace App\Models;
 
+use App\Enums\ProductCondition;
+use App\Support\Money;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
 {
-    use HasFactory;
-
-    protected $attributes = [
-        'is_published' => true,
-    ];
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'user_id',
-        'title',
+        'name',
         'slug',
         'description',
         'price',
         'compare_at_price',
-        'quantity',
-        'condition_grade',
+        'brand',
+        'size_label',
+        'measurements',
         'material',
         'color',
-        'size_label',
-        'actual_measurements',
-        'material_care',
-        'color_fade_notes',
-        'brand',
-        'condition_notes',
-        'defects_visible',
-        'shipping_notes',
+        'condition',
+        'defects',
+        'care_instructions',
+        'is_one_of_one',
+        'quantity',
         'is_published',
         'published_at',
-        'category_id',
+        'seo_title',
+        'seo_description',
     ];
 
     protected $casts = [
         'price' => 'integer',
         'compare_at_price' => 'integer',
-        'actual_measurements' => 'array',
+        'measurements' => 'array',
+        'condition' => ProductCondition::class,
+        'is_one_of_one' => 'boolean',
+        'quantity' => 'integer',
+        'is_published' => 'boolean',
+        'published_at' => 'datetime',
     ];
 
-    public function is_one_of_one(): bool
+    /**
+     * @return BelongsToMany<Category, $this>
+     */
+    public function categories(): BelongsToMany
     {
-        return is_null($this->quantity) || $this->quantity == 1;
+        return $this->belongsToMany(Category::class);
     }
 
-    public function is_available(): bool
+    /**
+     * @return BelongsToMany<Collection, $this>
+     */
+    public function collections(): BelongsToMany
     {
-        if (is_null($this->quantity)) {
-            return $this->is_published;
-        }
-        return $this->is_published && $this->quantity > 0;
+        return $this->belongsToMany(Collection::class);
     }
 
-    public function scopeAvailable($query)
+    /**
+     * @return HasMany<ProductImage, $this>
+     */
+    public function images(): HasMany
     {
-        return $query->where('is_published', true)->where('quantity', '>', 0);
+        return $this->hasMany(ProductImage::class)->orderBy('sort_order');
     }
 
-    public function category()
+    public function scopePublished(Builder $query): void
     {
-        return $this->belongsTo(Category::class, 'category_id');
+        $query->where('is_published', true)
+            ->whereNotNull('published_at')
+            ->where('published_at', '<=', now());
+    }
+
+    public function scopeAvailable(Builder $query): void
+    {
+        $query->where('quantity', '>', 0);
+    }
+
+    public function availableQuantity(): int
+    {
+        return $this->quantity;
+    }
+
+    public function isPurchasable(): bool
+    {
+        return $this->is_published === true
+            && $this->published_at?->isPast() === true
+            && $this->availableQuantity() > 0;
+    }
+
+    public function isSoldOut(): bool
+    {
+        return $this->availableQuantity() <= 0;
+    }
+
+    public function priceMoney(): Money
+    {
+        return Money::fromRupiah($this->price);
+    }
+
+    public function primaryImage(): ?ProductImage
+    {
+        return $this->images->firstWhere('is_primary', true) ?? $this->images->first();
     }
 }

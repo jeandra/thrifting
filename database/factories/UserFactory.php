@@ -42,4 +42,35 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    /**
+     * Indicate that the user is a store administrator.
+     */
+    public function admin(): static
+    {
+        $recoveryCodes = array_map(
+            fn (int $index) => sprintf('ADMIN-%04d-%04d', $index + 1, 1000 + $index),
+            range(0, 7),
+        );
+
+        return $this->state(fn (array $attributes) => [
+            'role' => User::ROLE_ADMIN,
+            'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
+            'two_factor_recovery_codes' => encrypt(json_encode($recoveryCodes)),
+            'two_factor_confirmed_at' => now(),
+        ]);
+    }
+
+    /**
+     * Indicate that the administrator has not configured two factor authentication.
+     */
+    public function adminWithoutTwoFactor(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => User::ROLE_ADMIN,
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+        ]);
+    }
 }
