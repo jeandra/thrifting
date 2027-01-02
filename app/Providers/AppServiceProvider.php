@@ -27,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \App\Support\PostgresCompat::init();
+        
         Queue::looping(fn () => app(OpsHeartbeat::class)->workerPing());
 
         RateLimiter::for('contact', fn (Request $request) => Limit::perMinute(3)->by($request->ip()));
