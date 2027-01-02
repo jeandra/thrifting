@@ -12,6 +12,11 @@ class LogDatabaseQueries
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Only log in local development, not production
+        if (config('app.env') !== 'local') {
+            return $next($request);
+        }
+
         if (config('app.debug') === false) {
             return $next($request);
         }
