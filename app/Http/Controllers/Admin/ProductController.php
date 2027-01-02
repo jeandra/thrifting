@@ -68,11 +68,19 @@ class ProductController extends Controller
         unset($data['image'], $data['image_url']);
 
         try {
+            \Log::info('=== PRODUCT CREATION START ===', ['user_id' => $request->user()?->id]);
+            
             $product = DB::transaction(function () use ($data, $request, $audit): Product {
+                \Log::info('Starting transaction', ['data_keys' => array_keys($data)]);
+                
                 $product = new Product;
                 $this->fill($product, $data);
                 $product->slug = UniqueSlug::for(Product::class, (string) ($data['slug'] ?? '') ?: (string) $data['name']);
+                
+                \Log::info('Product before save', ['name' => $product->name, 'slug' => $product->slug]);
                 $product->save();
+                \Log::info('Product saved', ['product_id' => $product->getKey()]);
+                
                 $product->categories()->sync($data['category_ids'] ?? []);
                 $product->collections()->sync($data['collection_ids'] ?? []);
 
@@ -104,7 +112,6 @@ class ProductController extends Controller
                             'error' => $e->getMessage(),
                             'filename' => $file->getClientOriginalName(),
                         ]);
-                        // Continue without image - don't break product creation
                     }
                 } elseif ($request->input('image_url')) {
                     $product->images()->create([
@@ -125,13 +132,15 @@ class ProductController extends Controller
                 return $product;
             });
 
-            \Log::info('Product created successfully', ['product_id' => $product->getKey(), 'name' => $product->name]);
+            \Log::info('=== PRODUCT CREATION SUCCESS ===', ['product_id' => $product->getKey(), 'name' => $product->name]);
             return redirect()->route('admin.products.edit', $product)->with('status', 'Produk disimpan.');
-        } catch (\Exception $e) {
-            \Log::error('Product creation failed', [
+        } catch (\Throwable $e) {
+            \Log::error('=== PRODUCT CREATION FAILED ===', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
                 'user_id' => $request->user()?->id,
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
             ]);
             return back()->withErrors(['product' => 'Gagal menyimpan produk: ' . $e->getMessage()])->withInput();
         }
