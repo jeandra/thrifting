@@ -19,29 +19,15 @@ class PostgresCompat
             return;
         }
 
-        // Try to suppress pg_stat_statements errors
+        // Set error mode to silent for better compatibility
         try {
-            DB::connection()->getPdo()->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_SILENT);
-        } catch (\Throwable $e) {
-            \Log::warning('Could not configure PostgreSQL PDO', ['error' => $e->getMessage()]);
-        }
-    }
-
-    /**
-     * Execute query safely, ignoring extension errors
-     */
-    public static function safeQuery(callable $callback): mixed
-    {
-        try {
-            return $callback();
-        } catch (\Illuminate\Database\QueryException $e) {
-            if (str_contains($e->getMessage(), 'pg_stat_statements')) {
-                \Log::warning('PostgreSQL extension error - proceeding anyway', [
-                    'error' => $e->getMessage(),
-                ]);
-                return null;
+            $pdo = DB::connection()->getPdo();
+            if ($pdo) {
+                $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_SILENT);
             }
-            throw $e;
+        } catch (\Throwable $e) {
+            \Log::debug('Could not configure PostgreSQL PDO', ['error' => $e->getMessage()]);
         }
     }
 }
+
