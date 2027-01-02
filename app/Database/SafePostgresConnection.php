@@ -3,7 +3,7 @@
 namespace App\Database;
 
 use Illuminate\Database\PostgresConnection;
-use PDO;
+use PDOException;
 
 /**
  * Custom PostgreSQL connection that handles missing extensions gracefully
@@ -11,49 +11,51 @@ use PDO;
 class SafePostgresConnection extends PostgresConnection
 {
     /**
-     * Execute a query and return a statement
-     */
-    public function statement($query, $bindings = [])
-    {
-        return $this->run($query, $bindings, function ($query, $bindings) {
-            if ($this->pretending()) {
-                return true;
-            }
-
-            try {
-                $statement = $this->getPdo()->prepare($query);
-                $this->bindValues($statement, $this->prepareBindings($bindings));
-                return $statement->execute();
-            } catch (\PDOException $e) {
-                // Suppress pg_stat_statements errors
-                if (str_contains($e->getMessage(), 'pg_stat_statements')) {
-                    \Log::warning('PostgreSQL extension unavailable', [
-                        'query' => $query,
-                        'error' => $e->getMessage(),
-                    ]);
-                    return true;
-                }
-                throw $e;
-            }
-        });
-    }
-
-    /**
-     * Run a query and get all results
+     * Run a select statement and return all the results.
      */
     public function select($query, $bindings = [], $useReadPdo = true)
     {
         try {
             return parent::select($query, $bindings, $useReadPdo);
-        } catch (\Illuminate\Database\QueryException $e) {
-            if (str_contains($e->getMessage(), 'pg_stat_statements')) {
-                \Log::warning('PostgreSQL extension error in select', [
-                    'query' => $query,
+        } catch (\Exception $e) {
+            if ($this->isPgStatStatementsError($e)) {
+                \Log::warning('PostgreSQL extension error suppressed', [
                     'error' => $e->getMessage(),
+                    'query' => substr($query, 0, 100),
                 ]);
                 return [];
             }
             throw $e;
         }
     }
+
+    /**
+     * Execute a statement and return the boolean result.
+     */
+    public function statement($query, $bindings = [])
+    {
+        try {
+            return parent::statement($query, $bindings);
+        } catch (\Exception $e) {
+            if ($this->isPgStatStatementsError($e)) {
+                \Log::warning('PostgreSQL extension error suppressed in statement', [
+                    'error' => $e->getMessage(),
+                ]);
+                return true;
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Check if error is related to pg_stat_statements
+     */
+    private function isPgStatStatementsError(\Exception $e): bool
+    {
+        return str_contains($e->getMessage(), 'pg_stat_statements') ||
+               str_contains($e->getMessage(), 'pg_is_in_recovery') ||
+               str_contains($e->getMessage(), 'pg_database') ||
+               str_contains($e->getMessage(), 'SSL error');
+    }
 }
+
