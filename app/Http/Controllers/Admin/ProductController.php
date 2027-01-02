@@ -67,45 +67,74 @@ class ProductController extends Controller
         $data = $request->validated();
         unset($data['image'], $data['image_url']);
 
-        $product = DB::transaction(function () use ($data, $request, $audit): Product {
-            $product = new Product;
-            $this->fill($product, $data);
-            $product->slug = UniqueSlug::for(Product::class, (string) ($data['slug'] ?? '') ?: (string) $data['name']);
-            $product->save();
-            $product->categories()->sync($data['category_ids'] ?? []);
-            $product->collections()->sync($data['collection_ids'] ?? []);
+        try {
+            $product = DB::transaction(function () use ($data, $request, $audit): Product {
+                $product = new Product;
+                $this->fill($product, $data);
+                $product->slug = UniqueSlug::for(Product::class, (string) ($data['slug'] ?? '') ?: (string) $data['name']);
+                $product->save();
+                $product->categories()->sync($data['category_ids'] ?? []);
+                $product->collections()->sync($data['collection_ids'] ?? []);
 
-            if ($request->hasFile('image')) {
-                $file = $request->file('image');
-                $path = $file->store('products/'.$product->getKey(), 'public');
-                if ($path) {
+                if ($request->hasFile('image')) {
+                    $file = $request->file('image');
+                    try {
+                        $path = $file->store('products/'.$product->getKey(), 'public');
+                        if (!$path) {
+                            \Log::error('File store returned false', [
+                                'product_id' => $product->getKey(),
+                                'filename' => $file->getClientOriginalName(),
+                            ]);
+                            throw new \Exception('File store returned false');
+                        }
+                        $product->images()->create([
+                            'path' => $path,
+                            'alt_text' => $product->name,
+                            'is_primary' => true,
+                            'sort_order' => 1,
+                        ]);
+                        \Log::info('Product image uploaded successfully', [
+                            'product_id' => $product->getKey(),
+                            'path' => $path,
+                            'filename' => $file->getClientOriginalName(),
+                        ]);
+                    } catch (\Exception $e) {
+                        \Log::error('Product image upload failed', [
+                            'product_id' => $product->getKey(),
+                            'error' => $e->getMessage(),
+                            'filename' => $file->getClientOriginalName(),
+                        ]);
+                        // Continue without image - don't break product creation
+                    }
+                } elseif ($request->input('image_url')) {
                     $product->images()->create([
-                        'path' => $path,
+                        'path' => $request->input('image_url'),
                         'alt_text' => $product->name,
                         'is_primary' => true,
                         'sort_order' => 1,
                     ]);
                 }
-            } elseif ($request->input('image_url')) {
-                $product->images()->create([
-                    'path' => $request->input('image_url'),
-                    'alt_text' => $product->name,
-                    'is_primary' => true,
-                    'sort_order' => 1,
-                ]);
-            }
 
-            $audit->record($request->user(), 'product.created', $product, [
-                'name' => $product->name,
-                'price' => $product->price,
-                'quantity' => $product->quantity,
-                'is_published' => $product->is_published,
-            ], $request->ip());
+                $audit->record($request->user(), 'product.created', $product, [
+                    'name' => $product->name,
+                    'price' => $product->price,
+                    'quantity' => $product->quantity,
+                    'is_published' => $product->is_published,
+                ], $request->ip());
 
-            return $product;
-        });
+                return $product;
+            });
 
-        return redirect()->route('admin.products.edit', $product)->with('status', 'Produk disimpan.');
+            \Log::info('Product created successfully', ['product_id' => $product->getKey(), 'name' => $product->name]);
+            return redirect()->route('admin.products.edit', $product)->with('status', 'Produk disimpan.');
+        } catch (\Exception $e) {
+            \Log::error('Product creation failed', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'user_id' => $request->user()?->id,
+            ]);
+            return back()->withErrors(['product' => 'Gagal menyimpan produk: ' . $e->getMessage()])->withInput();
+        }
     }
 
     public function edit(Product $product): View

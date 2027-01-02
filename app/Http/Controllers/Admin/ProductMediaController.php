@@ -24,7 +24,21 @@ class ProductMediaController extends Controller
             return back()->withErrors(['image' => 'File gambar tidak ditemukan atau tidak valid.']);
         }
 
+        \Log::info('Uploading image', [
+            'product_id' => $product->getKey(),
+            'filename' => $file->getClientOriginalName(),
+            'size' => $file->getSize(),
+            'mime' => $file->getMimeType(),
+        ]);
+
         $path = $file->store('products/'.$product->getKey(), 'public');
+        
+        \Log::info('Upload result', [
+            'product_id' => $product->getKey(),
+            'path' => $path,
+            'success' => $path !== false,
+        ]);
+
         if ($path === false) {
             return back()->withErrors(['image' => 'Gagal mengunggah file gambar ke penyimpanan.']);
         }
