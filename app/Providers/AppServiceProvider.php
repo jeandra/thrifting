@@ -20,12 +20,6 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(MidtransClientInterface::class, MidtransClient::class);
-        
-        // Register custom PostgreSQL connection for Railway compatibility
-        $this->app->make('db')->resolveExtensionsUsing(function ($db) {
-            $db->getConnection('pgsql')->setPdo(null);
-            return $db;
-        });
     }
 
     /**
