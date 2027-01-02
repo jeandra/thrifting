@@ -97,10 +97,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
-            'options' => [
-                // Disable pg_stat_statements if extension not available
-                'statement_timeout' => '30000',
-            ],
+            'options' => env('DB_OPTIONS') ? array_filter(array_map('trim', explode(',', env('DB_OPTIONS')))) : [],
         ],
 
         'sqlsrv' => [
